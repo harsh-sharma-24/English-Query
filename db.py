@@ -1,30 +1,38 @@
 import mysql.connector
-import os                  
-from dotenv import load_dotenv 
+import os
+from dotenv import load_dotenv
 
 load_dotenv()
 
-def get_connection():
-   
-    return mysql.connector.connect(
-        
-        host=os.getenv('DB_HOST'),
-        user=os.getenv('DB_USER'),
-        password=os.getenv('DB_PASSWORD'),
-        database=os.getenv('DB_NAME')
-    )
+ssl_cert_path = os.path.join(os.path.dirname(__file__), 'DigiCertGlobalRootG2.crt.pem')
 
-def execute_query(query, params=None, fetch=True):
-    
+def get_connection():
+    """ Establishes a secure connection to the database using environment variables and SSL. """
+    try:
+        connection = mysql.connector.connect(
+            host=os.getenv('DB_HOST'),
+            user=os.getenv('DB_USER'),
+            password=os.getenv('DB_PASSWORD'),
+            database=os.getenv('DB_NAME'),
+            
+            ssl_ca=ssl_cert_path,
+            ssl_disabled=False
+        )
+        return connection
+    except mysql.connector.Error as err:
+        print(f"DATABASE CONNECTION ERROR: {err}")
+        return None
+
+def execute_query(query, params=None):
+    """ Executes a query using a secure connection and handles errors. """
     conn = get_connection()
+    if conn is None:
+        return None
+        
     cursor = conn.cursor(dictionary=True) 
     try:
-        if params:
-            cursor.execute(query, params)
-        else:
-            cursor.execute(query)
-        
-        if query.strip().upper().startswith("SELECT") or query.strip().upper().startswith("DESCRIBE"):
+        cursor.execute(query, params)
+        if query.strip().upper().startswith(("SELECT", "DESCRIBE")):
             result = cursor.fetchall()  
         else:
             conn.commit()
@@ -33,8 +41,9 @@ def execute_query(query, params=None, fetch=True):
         return result
     except Exception as e:
         conn.rollback()
-        print(f"Database Error: {e}") 
-        raise e
+        print(f"DATABASE QUERY ERROR: {e}")
+        return None
     finally:
-        cursor.close()
-        conn.close()
+        if conn.is_connected():
+            cursor.close()
+            conn.close()

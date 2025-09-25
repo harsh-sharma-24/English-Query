@@ -1,0 +1,36 @@
+#mainContainer {
+    width: 970px;
+    margin: 20px auto;
+    border: 1px solid #ddd;
+    background-color: white;
+    padding: 5px 20px 20px 20px;
+    overflow: auto;
+}
+
+a:visited {
+    color: blue;
+}
+
+body {
+    font-family: Arial;
+}
+
+h1, h2 {
+    color: #027EC7;
+}
+
+h1 {
+    font-size: 18pt;
+}
+
+h2 {
+    font-size: 14pt;
+}
+
+p {
+    font-size: 12pt;
+}
+
+pre {
+    font-size: 13pt;
+}
