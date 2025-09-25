@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CSV Query</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+         :root {
+            --primary-color: #6a5af9;
+            --background-color: #1a1a2e;
+            --card-color: #162447;
+            --text-color: #e0e0e0;
+            --input-bg-color: #1f4068;
+            --error-color: #ff6b6b;
+            --success-color: #51e2f5;
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .header h1 { font-size: 28px; }
+        .btn-logout {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--primary-color);
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .btn-logout:hover { background-color: #5849e0; }
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr; /* Two-column layout */
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .sidebar { flex-direction: column; display: flex; gap: 30px; }
+        .main-content { flex-direction: column; display: flex; gap: 30px; }
+
+        .card {
+            background-color: var(--card-color);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+        }
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--input-bg-color);
+            padding-bottom: 10px;
+        }
+        #table-list {
+            max-height: 250px;
+            overflow-y: auto;
+            padding-right: 10px; /* For scrollbar spacing */
+        }
+        .table-item {
+            background-color: var(--input-bg-color);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            border-left: 4px solid transparent;
+        }
+        .table-item:hover { background-color: #2a5a8a; }
+        .table-item.selected {
+            background-color: #2a5a8a;
+            border-left: 4px solid var(--primary-color);
+            transform: scale(1.02);
+        }
+        .table-item small { color: #aaa; display: block; margin-top: 4px; font-size: 12px; word-break: break-all; }
+        
+        #query-section { display: none; }
+        .results-container { margin-top: 20px; overflow-x: auto; }
+        textarea { width:100%; padding:12px 15px; border-radius:8px; border:1px solid var(--input-bg-color); background-color:var(--input-bg-color); color:var(--text-color); font-size:16px; box-sizing:border-box; transition:border-color .3s; resize:vertical; min-height:80px; }
+        textarea:focus { outline:none; border-color:var(--primary-color); }
+        .btn { padding:14px 20px; border:none; border-radius:8px; background-color:var(--primary-color); color:#fff; font-size:16px; font-weight:500; cursor:pointer; transition:background-color .3s; margin-top:10px; }
+        #sql-query-display { background-color:#0d1117; color:#c9d1d9; padding:15px; border-radius:8px; font-family:'Courier New',Courier,monospace; white-space:pre-wrap; word-wrap:break-word; margin-bottom:20px; }
+        table { width:100%; border-collapse:collapse; margin-top:10px; }
+        th,td { padding:12px 15px; text-align:left; border-bottom:1px solid var(--input-bg-color); }
+        th { background-color:var(--input-bg-color); font-weight:600; }
+        .message-error, .message-success { padding: 10px; border-radius: 5px; margin-top: 15px; }
+        .message-error { background-color:rgba(255,107,107,.1); color:var(--error-color); }
+        .message-success { background-color:rgba(81,226,245,.1); color:var(--success-color); }
+        .loader { border:4px solid #f3f3f3; border-top:4px solid var(--primary-color); border-radius:50%; width:30px; height:30px; animation:spin 1s linear infinite; margin:20px auto; }
+        @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+        @media (max-width: 900px) { .dashboard-container { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Dashboard</h1>
+        <button id="logout-btn" class="btn-logout">Logout</button>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="sidebar">
+            <div class="card">
+                <h3>Step 1: Choose a Table</h3>
+                <div id="table-list-container">
+                    <div id="table-list-loader" class="loader"></div>
+                    <div id="table-list"></div>
+                </div>
+            </div>
+
+            <div class="card" id="upload-card">
+                <h3>Step 2: Or Upload New</h3>
+                <form id="upload-form">
+                    <input type="file" id="csv-file" class="input-field" accept=".csv" required>
+                    <button type="submit" class="btn">Upload CSV</button>
+                </form>
+                <div id="upload-message"></div>
+                <div id="upload-loader" style="display:none;" class="loader"></div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="card" id="query-section">
+                <h3>Step 3: Query Your Data</h3>
+                <p>Querying table: <b id="table-name-display"></b></p>
+                <form id="query-form">
+                    <textarea id="english-query" placeholder="e.g., 'show me the total count of users from New York'" required></textarea>
+                    <button type="submit" class="btn">Generate SQL & Run</button>
+                </form>
+                <div id="query-loader" style="display:none;" class="loader"></div>
+                <div id="results-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>

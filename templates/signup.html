@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSV Query - Sign Up</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #6a5af9;
+            --background-color: #1a1a2e;
+            --card-color: #162447;
+            --text-color: #e0e0e0;
+            --input-bg-color: #1f4068;
+            --error-color: #ff6b6b;
+            --success-color: #51e2f5;
+        }
+        body { font-family: 'Poppins', sans-serif; background-color: var(--background-color); color: var(--text-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .auth-container { background-color: var(--card-color); padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); width: 100%; max-width: 400px; text-align: center; }
+        h2 { margin-bottom: 10px; font-weight: 600; }
+        .subtitle { margin-bottom: 30px; color: #aaa; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .input-field { width: 100%; padding: 12px 15px; border-radius: 8px; border: 1px solid var(--input-bg-color); background-color: var(--input-bg-color); color: var(--text-color); font-size: 16px; box-sizing: border-box; transition: border-color 0.3s; }
+        .input-field:focus { outline: none; border-color: var(--primary-color); }
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; background-color: var(--primary-color); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color 0.3s; }
+        .btn:hover { background-color: #5849e0; }
+        .toggle-link { margin-top: 20px; font-size: 14px; }
+        .toggle-link a { color: var(--primary-color); text-decoration: none; font-weight: 500; }
+        #message { margin-top: 20px; padding: 10px; border-radius: 5px; font-weight: 500; display: none; }
+        .message-error { background-color: rgba(255, 107, 107, 0.1); color: var(--error-color); }
+        .message-success { background-color: rgba(81, 226, 245, 0.1); color: var(--success-color); }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <form id="signup-form">
+            <h2>Create Account</h2>
+            <p class="subtitle">Get started with your new account</p>
+             <div class="form-group">
+                <label for="signup-username">Username</label>
+                <input type="text" id="signup-username" class="input-field" required>
+            </div>
+            <div class="form-group">
+                <label for="signup-email">Email</label>
+                <input type="email" id="signup-email" class="input-field" required>
+            </div>
+            <div class="form-group">
+                <label for="signup-password">Password</label>
+                <input type="password" id="signup-password" class="input-field" required>
+            </div>
+            <button type="submit" class="btn">Sign Up</button>
+            <p class="toggle-link">Already have an account? <a href="/">Log In</a></p>
+        </form>
+        <div id="message"></div>
+    </div>
+
+    <script>
+        const signupForm = document.getElementById('signup-form');
+        const messageDiv = document.getElementById('message');
+
+        signupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('signup-username').value;
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+
+            try {
+                const response = await fetch('/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    messageDiv.textContent = 'Success! Redirecting to login...';
+                    messageDiv.className = 'message-success';
+                    messageDiv.style.display = 'block';
+                    setTimeout(() => { window.location.href = '/'; }, 2000);
+                } else {
+                    messageDiv.textContent = data.error || 'Signup failed!';
+                    messageDiv.className = 'message-error';
+                    messageDiv.style.display = 'block';
+                }
+            } catch (error) {
+                messageDiv.textContent = 'An error occurred. Please try again.';
+                messageDiv.className = 'message-error';
+                messageDiv.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
