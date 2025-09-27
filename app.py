@@ -16,7 +16,17 @@ app.config['UPLOAD_FOLDER'] = 'user_uploads'
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 # --- Routes ---
-
+"""
+/ = index.html
+/dashboard.html = dashboard.html
+/api/get_tables = get the tables 
+/signup = signup
+/login = login
+/upload_database = upload database credentials 
+/upload_csv = upload a csv file and convert it into sql database
+/query_sql_table = perform the sql query search on the csv table 
+/query_sql_database = perform the sql query search on the database
+"""
 @app.route("/")
 def index():
     """Serves the login/signup page."""
@@ -57,6 +67,27 @@ def get_tables():
     
     return jsonify(tables)
 
+@app.route("/api/get_connections", methods=["POST"])
+def get_connections():
+    user_id = request.form.get("user_id")
+    password = request.form.get("password")
+    if not user_id or not password:
+        return jsonify({"error": "Missing credentials"}), 400
+
+    password_hash = hash_password(password)
+    user = execute_query(
+        "SELECT user_id FROM Users WHERE user_id=%s AND password_hash=%s",
+        (user_id, password_hash)
+    )
+
+    if not user:
+        return jsonify({"error": "Invalid credentials"}), 401
+    
+    connections = execute_query(
+        "SELECT connection_id, connection_name FROM DatabaseCred WHERE user_id = %s ORDER BY created_at DESC",
+        (user_id,)
+    )
+    return jsonify(connections if connections is not None else [])
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "POST":
@@ -108,43 +139,65 @@ def login():
     else:
         return jsonify({"error": "Invalid credentials"}), 401   
 
-@app.route("/upload_database",methods = ["POST"])
+@app.route("/upload_database", methods=["POST"])
 def upload_database():
+    conn, cursor = None, None
     user_id = request.form.get("user_id", "").strip()
     password = request.form.get("password", "").strip()
     password_hash = hash_password(password)
 
     if not user_id or not password:
-        return jsonify({"error": "Missing user_id or Password"}), 400
+        return jsonify({"error": "Missing user_id or password"}), 400
 
     user = execute_query(
         "SELECT * FROM Users WHERE user_id=%s AND password_hash=%s",
         (user_id, password_hash)
     )
-    if user:
-        DB_HOST = request.form.get("DB_HOST")
-        DB_USER = request.form.get("DB_USER")
-        DB_PASSWORD = request.form.get("DB_PASSWORD")
-        DB_NAME = request.form.get("DB_NAME")
-        DB_HOST,DB_USER,DB_PASSWORD,DB_NAME = encrypt(DB_HOST,DB_USER,DB_PASSWORD,DB_NAME)
+
+    if not user:
+        return jsonify({"error": "INVALID CREDENTIALS"}), 401
+
+    try:
+        connection_name = request.form.get("connection_name")
+        db_host = request.form.get("db_host")
+        db_user = request.form.get("db_user")
+        db_password = request.form.get("db_password")
+        db_name = request.form.get("db_name")
+        print("Form Data:", request.form.to_dict())
+        if None in (connection_name, db_host, db_user, db_password, db_name):
+            return jsonify({"error": "Missing database connection parameters"}), 400
+
+        # Encrypt values
+        db_host_enc, db_user_enc, db_password_enc, db_name_enc = encrypt(
+            db_host, db_user, db_password, db_name
+        )
+
         conn = get_connection()
         cursor = conn.cursor()
-        try:
-            cursor.execute(
-                "INSERT INTO DatabaseCred (user_id,DB_HOST,DB_USER,DB_PASSWORD,DB_NAME) VALUES (%s,%s,%s,%s,%s)",
-                (user_id,DB_HOST,DB_USER,DB_PASSWORD,DB_NAME)
-            )
-            conn.commit()
-            return jsonify({"message": "Successful"})
-        except Exception as e:
+
+        cursor.execute(
+            """
+            INSERT INTO DatabaseCred
+            (connection_name, user_id, db_host_encrypted, db_user_encrypted, db_password_encrypted, db_name_encrypted)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (connection_name, user_id, db_host_enc, db_user_enc, db_password_enc, db_name_enc)
+        )
+
+        conn.commit()
+        return jsonify({"message": "Successful"})
+
+    except Exception as e:
+        if conn :
             conn.rollback()
-            return jsonify({"error": str(e)})
-        finally:
+        return jsonify({"error": str(e)})
+    finally:
+        if cursor: 
             cursor.close()
+        if conn: 
             conn.close()
-    else:
-        return "INVALID CREDENTIALS"
-    
+
+
 @app.route("/upload_csv", methods=["POST"])
 def upload_csv():
     user_id = request.form.get("user_id", "").strip()
@@ -245,9 +298,9 @@ def query_sql_database():
     if user:
         try:
             conn = get_connection()
-            cursor = conn.cursor()
-            cursor.execute("SELECT DB_HOST,DB_USER,DB_PASSWORD,DB_NAME FROM databasecred WHERE user_id = %s",[user_id])
-            host,user,password,database = cursor.fetchone()
+            cursor = conn.cursor(buffered=True)
+            cursor.execute("SELECT user_id, db_host_encrypted, db_user_encrypted, db_password_encrypted, db_name_encrypted FROM databasecred WHERE user_id = %s",[user_id])
+            _,host,user,password,database = cursor.fetchone()
             if not host:
                 return jsonify({"error" : "No Database Found"})
             cursor.close()
@@ -261,7 +314,7 @@ def query_sql_database():
                 database=DB_NAME,
                 ssl_disabled=False
             )
-            cursor = conn.cursor(dictionary = True)
+            cursor = conn.cursor(buffered=True,dictionary = True)
             cursor.execute("SHOW TABLES")
             tables = cursor.fetchall()
             for table in tables: 

@@ -4,175 +4,211 @@ document.addEventListener('DOMContentLoaded', () => {
     const password = sessionStorage.getItem('password');
 
     if (!userId || !password) {
-        window.location.href = '/'; // Redirect to login if not authenticated
+        window.location.href = '/';
         return;
     }
 
-    // --- ELEMENT REFERENCES ---
-    const uploadForm = document.getElementById('upload-form');
+    // --- STATE MANAGEMENT ---
+    let currentQueryContext = { type: null, id: null };
+
+    // --- ELEMENT REFERENCES (No changes) ---
+    const logoutBtn = document.getElementById('logout-btn');
     const querySection = document.getElementById('query-section');
     const queryForm = document.getElementById('query-form');
-    const logoutBtn = document.getElementById('logout-btn');
-    const tableNameDisplay = document.getElementById('table-name-display');
+    const sourceNameDisplay = document.getElementById('source-name-display');
     const resultsContainer = document.getElementById('results-container');
-    const uploadMessage = document.getElementById('upload-message');
+    const queryLoader = document.getElementById('query-loader');
+    const uploadCsvForm = document.getElementById('upload-csv-form');
+    const uploadCsvMessage = document.getElementById('upload-csv-message');
     const tableListDiv = document.getElementById('table-list');
     const tableListLoader = document.getElementById('table-list-loader');
-    let currentTableName = '';
+    const addConnectionForm = document.getElementById('add-connection-form');
+    const addConnectionMessage = document.getElementById('add-connection-message');
+    const connectionListDiv = document.getElementById('connection-list');
+    const connectionListLoader = document.getElementById('connection-list-loader');
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabContents = document.querySelectorAll('.tab-content');
 
-    // --- CORE FUNCTIONS ---
+    // --- TAB HANDLING LOGIC (No changes) ---
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+            button.classList.add('active');
+            tabContents.forEach(content => {
+                content.classList.remove('active');
+                if (content.id === `${button.dataset.tab}-tab`) {
+                    content.classList.add('active');
+                }
+            });
+        });
+    });
 
-    /**
-     * Fetches and displays the user's existing tables from the backend.
-     */
+    // --- DATA FETCHING & DISPLAY (No changes) ---
     const fetchUserTables = async () => {
         toggleLoader(tableListLoader, true);
-        tableListDiv.innerHTML = '';
-        
-        const formData = new FormData();
-        formData.append('user_id', userId);
-        formData.append('password', password);
-
         try {
-            const response = await fetch('/api/get_tables', { method: 'POST', body: formData });
+            const response = await fetch('/api/get_tables', { method: 'POST', body: createAuthFormData() });
             const tables = await response.json();
-
-            if (response.ok) {
-                if (tables.length > 0) {
-                    tables.forEach(table => {
-                        const tableItem = document.createElement('div');
-                        tableItem.className = 'table-item';
-                        tableItem.dataset.tableName = table.table_name;
-                        tableItem.innerHTML = `<strong>${table.file_name}</strong><small>${table.table_name}</small>`;
-                        tableItem.addEventListener('click', () => selectTable(table.table_name, tableItem));
-                        tableListDiv.appendChild(tableItem);
-                    });
-                } else {
-                    tableListDiv.innerHTML = '<p>No tables found. Upload a CSV to get started!</p>';
-                }
-            } else {
-                showMessage(tableListDiv, tables.error || 'Could not load tables.', true);
-            }
-        } catch (error) {
-            showMessage(tableListDiv, 'An error occurred while fetching tables.', true);
-        } finally {
-            toggleLoader(tableListLoader, false);
-        }
+            renderList(tableListDiv, tables, 'csv', 'file_name', 'table_name');
+        } catch (error) { showMessage(tableListDiv, 'Could not fetch tables.', true); }
+        finally { toggleLoader(tableListLoader, false); }
     };
 
-    /**
-     * Handles the logic when a table is selected from the list.
-     * @param {string} tableName - The name of the table to query.
-     * @param {HTMLElement} element - The DOM element that was clicked.
-     */
-    const selectTable = (tableName, element) => {
-        currentTableName = tableName;
-        
-        // Update UI to show selection
-        document.querySelectorAll('.table-item').forEach(item => item.classList.remove('selected'));
-        if (element) {
-            element.classList.add('selected');
+    const fetchUserConnections = async () => {
+        toggleLoader(connectionListLoader, true);
+        try {
+            const response = await fetch('/api/get_connections', { method: 'POST', body: createAuthFormData() });
+            const connections = await response.json();
+            renderList(connectionListDiv, connections, 'db', 'connection_name', 'connection_id');
+        } catch (error) { showMessage(connectionListDiv, 'Could not fetch connections.', true); }
+        finally { toggleLoader(connectionListLoader, false); }
+    };
+
+    function renderList(container, items, type, nameKey, idKey) {
+        container.innerHTML = '';
+        if (items && items.length > 0) {
+            items.forEach(item => {
+                const listItem = document.createElement('div');
+                listItem.className = 'list-item';
+                listItem.innerHTML = `<strong>${item[nameKey]}</strong><small>${type === 'csv' ? item[idKey] : `ID: ${item[idKey]}`}</small>`;
+                listItem.addEventListener('click', () => selectDataSource(type, item[idKey], listItem, item[nameKey]));
+                container.appendChild(listItem);
+            });
+        } else {
+            container.innerHTML = `<p style="font-size: 14px; text-align: center; color: #aaa;">No ${type === 'csv' ? 'tables' : 'connections'} found.</p>`;
         }
-        
-        tableNameDisplay.textContent = currentTableName;
+    }
+
+    function selectDataSource(type, id, element, name) {
+        currentQueryContext = { type, id };
+        document.querySelectorAll('.list-item').forEach(item => item.classList.remove('selected'));
+        element.classList.add('selected');
+        sourceNameDisplay.textContent = name;
         querySection.style.display = 'block';
-        resultsContainer.innerHTML = ''; // Clear old results
-        document.getElementById('english-query').value = ''; // Clear old query
-    };
+        resultsContainer.innerHTML = '';
+        document.getElementById('english-query').value = '';
+    }
 
-    // --- EVENT LISTENERS ---
-
-    // Handle CSV Upload
-    uploadForm.addEventListener('submit', async (e) => {
+    // --- FORM SUBMISSIONS ---
+    uploadCsvForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fileInput = document.getElementById('csv-file');
-        if (fileInput.files.length === 0) {
-            showMessage(uploadMessage, 'Please select a file.', true);
-            return;
-        }
-        const formData = new FormData();
-        formData.append('user_id', userId);
-        formData.append('password', password);
+        if (fileInput.files.length === 0) return;
+        const formData = createAuthFormData();
         formData.append('file', fileInput.files[0]);
-        const loader = document.getElementById('upload-loader');
-        toggleLoader(loader, true);
-        showMessage(uploadMessage, '');
+        showMessage(uploadCsvMessage, '');
         try {
             const response = await fetch('/upload_csv', { method: 'POST', body: formData });
             const data = await response.json();
             if (response.ok) {
-                showMessage(uploadMessage, data.message, false);
-                await fetchUserTables(); // Refresh the table list
-                // Find and programmatically click the new table to select it
-                const newItem = document.querySelector(`[data-table-name="${data.table_name}"]`);
-                if (newItem) newItem.click();
+                showMessage(uploadCsvMessage, data.message, false);
+                await fetchUserTables();
             } else {
-                showMessage(uploadMessage, data.error || 'Upload failed!', true);
+                showMessage(uploadCsvMessage, data.error || 'Upload failed!', true);
             }
-        } catch (error) {
-            showMessage(uploadMessage, 'An error occurred during upload.', true);
-        } finally {
-            toggleLoader(loader, false);
-            uploadForm.reset();
-        }
+        } catch (error) { showMessage(uploadCsvMessage, 'An error occurred.', true); }
+        finally { uploadCsvForm.reset(); }
     });
 
-    // Handle SQL Query
+    addConnectionForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = createAuthFormData();
+        
+        formData.append('connection_name', document.getElementById('connection_name').value);
+        formData.append('DB_HOST', document.getElementById('db_host').value);
+        formData.append('DB_USER', document.getElementById('db_user').value);
+        formData.append('DB_PASSWORD', document.getElementById('db_password').value);
+        formData.append('DB_NAME', document.getElementById('db_name').value);
+        
+        showMessage(addConnectionMessage, '');
+        try {
+            const response = await fetch('/upload_database', { method: 'POST', body: formData });
+            const data = await response.json();
+            if (response.ok) {
+                showMessage(addConnectionMessage, data.message, false);
+                await fetchUserConnections();
+            } else {
+                showMessage(addConnectionMessage, data.error || 'Failed to save!', true);
+            }
+        } catch (error) { showMessage(addConnectionMessage, 'An error occurred.', true); }
+        finally { addConnectionForm.reset(); }
+    });
+
     queryForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const englishQuery = document.getElementById('english-query').value;
-        if (!englishQuery || !currentTableName) return;
-        
-        const formData = new FormData();
-        formData.append('user_id', userId);
-        formData.append('password', password);
-        formData.append('table_name', currentTableName);
+        if (!englishQuery || !currentQueryContext.type) return;
+        const formData = createAuthFormData();
         formData.append('english_query', englishQuery);
-
-        const loader = document.getElementById('query-loader');
-        toggleLoader(loader, true);
+        let endpoint = '';
+        if (currentQueryContext.type === 'csv') {
+            formData.append('table_name', currentQueryContext.id);
+            endpoint = '/query_sql_table';   // ✅ FIXED
+        } else if (currentQueryContext.type === 'db') {
+        formData.append('connection_id', currentQueryContext.id);
+        endpoint = '/query_sql_database';
+        }
+        toggleLoader(queryLoader, true);
         resultsContainer.innerHTML = '';
         try {
-            const response = await fetch('/query_sql', { method: 'POST', body: formData });
+            const response = await fetch(endpoint, { method: 'POST', body: formData });
             const data = await response.json();
-            if (response.ok) {
-                displayResults(data);
-            } else {
-                 resultsContainer.innerHTML = `<p class="message-error">${data.error || 'Query failed!'}</p>`;
-            }
+
+            // ======================= THE DEBUGGING FIX IS HERE =======================
+            // This will print the exact response from the backend to your browser's console (F12)
+            console.log("Response from backend:", data); 
+            // ===================== END OF FIX =======================
+
+            displayResults(data, response.ok);
         } catch (error) {
-             resultsContainer.innerHTML = `<p class="message-error">An error occurred while fetching results.</p>`;
+            displayResults({ error: 'A network error occurred.' }, false);
         } finally {
-            toggleLoader(loader, false);
+            toggleLoader(queryLoader, false);
         }
     });
 
-    // Handle Logout
-    logoutBtn.addEventListener('click', () => {
-        sessionStorage.clear();
-        window.location.href = '/';
-    });
+    // --- UTILITY FUNCTIONS (No changes) ---
+    function createAuthFormData() {
+        const formData = new FormData();
+        formData.append('user_id', userId);
+        formData.append('password', password);
+        return formData;
+    }
 
-    // --- HELPER FUNCTIONS ---
-    
     function showMessage(element, text, isError = false) {
         element.innerHTML = text;
         element.className = isError ? 'message-error' : 'message-success';
     }
 
     function toggleLoader(loaderElement, show) {
-        loaderElement.style.display = show ? 'block' : 'none';
+        if (loaderElement) loaderElement.style.display = show ? 'block' : 'none';
     }
 
-    function displayResults({ sql_query, result }) {
-        const sqlDisplay = `<p>Generated SQL:</p><pre id="sql-query-display"><code>${sql_query}</code></pre>`;
+    function displayResults(data, isSuccess) {
+        if (!isSuccess) {
+            resultsContainer.innerHTML = `<p class="message-error">${data.error || 'Query failed!'}</p>`;
+            return;
+        }
+
+        // ======================= THE ROBUSTNESS FIX IS HERE =======================
+        // Check if the expected data exists before trying to display it.
+        const sqlQuery = data.sql_query;
+        const resultData = data.result;
+
+        if (sqlQuery === undefined || resultData === undefined) {
+            resultsContainer.innerHTML = `<p class="message-error">Error: The backend returned a successful but unexpected response format.</p>`;
+            return;
+        }
+        // ===================== END OF FIX =======================
+
+        const sqlDisplay = `<p>Generated SQL:</p><pre id="sql-query-display"><code>${sqlQuery}</code></pre>`;
         let tableHTML = '<h3>Results:</h3>';
-        if (result && result.length > 0) {
-            const headers = Object.keys(result[0]);
+        if (resultData && resultData.length > 0) {
+            const headers = Object.keys(resultData[0]);
             tableHTML += '<table><thead><tr>';
             headers.forEach(header => { tableHTML += `<th>${header}</th>`; });
             tableHTML += '</tr></thead><tbody>';
-            result.forEach(row => {
+            resultData.forEach(row => {
                 tableHTML += '<tr>';
                 headers.forEach(header => { tableHTML += `<td>${row[header] === null ? 'NULL' : row[header]}</td>`; });
                 tableHTML += '</tr>';
@@ -184,6 +220,13 @@ document.addEventListener('DOMContentLoaded', () => {
         resultsContainer.innerHTML = sqlDisplay + tableHTML;
     }
 
+    document.getElementById('logout-btn').addEventListener('click', () => {
+        sessionStorage.clear();
+        window.location.href = '/';
+    });
+
     // --- INITIALIZATION ---
-    fetchUserTables(); // Load user tables when the dashboard first loads
+    fetchUserTables();
+    fetchUserConnections();
 });
+

@@ -18,11 +18,15 @@ CREATE TABLE UserFiles (
     file_url TEXT,  -- The required new column
     FOREIGN KEY (user_id) REFERENCES Users(user_id)
 );
+drop table databasecred;
 CREATE TABLE DatabaseCred (
-	user_id INT PRIMARY KEY,
-    DB_HOST VARCHAR(100) NOT NULL,
-    DB_USER VARCHAR(100) NOT NULL,
-    DB_PASSWORD VARCHAR(100) NOT NULL,
-    DB_NAME VARCHAR(100) NOT NULL,
+    connection_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    connection_name VARCHAR(255) NOT NULL,
+    db_host_encrypted BLOB NOT NULL,
+    db_user_encrypted BLOB NOT NULL,
+    db_password_encrypted BLOB NOT NULL,
+    db_name_encrypted BLOB NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES Users(user_id)
-    );
+);
