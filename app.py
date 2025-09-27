@@ -159,10 +159,10 @@ def upload_database():
 
     try:
         connection_name = request.form.get("connection_name")
-        db_host = request.form.get("db_host")
-        db_user = request.form.get("db_user")
-        db_password = request.form.get("db_password")
-        db_name = request.form.get("db_name")
+        db_host = request.form.get("DB_HOST")
+        db_user = request.form.get("DB_USER")
+        db_password = request.form.get("DB_PASSWORD")
+        db_name = request.form.get("DB_NAME")
         print("Form Data:", request.form.to_dict())
         if None in (connection_name, db_host, db_user, db_password, db_name):
             return jsonify({"error": "Missing database connection parameters"}), 400
