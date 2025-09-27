@@ -2,53 +2,17 @@
 from flask import Flask, request, jsonify,render_template
 from werkzeug.utils import secure_filename
 import os
-import hashlib
 from db import get_connection, execute_query
 from utils.create_table_f_csv import create_table_from_csv
+from utils.clean_sql_q import clean_sql
+from utils.hash import hash_password
+from utils.save_file import save_file
 from query_generator import generate_sql  
-from azure.storage.blob import BlobServiceClient
 from cryptography.fernet import Fernet
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'user_uploads'
-
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-
-def clean_sql(sql: str) -> str:
-    """
-    Removes Markdown formatting from generated SQL.
-    """
-    sql = sql.strip()
-    if sql.startswith("```sql"):
-        sql = sql[len("```sql"):].strip()
-    if sql.startswith("```"):
-        sql = sql[3:].strip()
-    if sql.endswith("```"):
-        sql = sql[:-3].strip()
-    return sql
-
-def hash_password(password):
-    return hashlib.sha256(password.encode()).hexdigest()
-
-def save_file(user_id, file):
-    """
-    Uploads a file to Azure Blob Storage and returns its URL and filename.
-    """
-    try:
-        connection_string = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
-        if not connection_string:
-            raise ValueError("Error")
-        blob_service_client = BlobServiceClient.from_connection_string(connection_string)
-        container_name = "csv-uploads"
-        filename = secure_filename(file.filename)
-        blob_name = f"user_{user_id}/{filename}"
-        blob_client = blob_service_client.get_blob_client(container=container_name, blob=blob_name)
-        blob_client.upload_blob(file.stream, overwrite=True)
-        
-        return blob_client.url, filename
-    except Exception as e:
-        print(f"Error during file upload: {e}")
-        raise
 
 # --- Routes ---
 
