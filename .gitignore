@@ -1,36 +1,15 @@
-# --- Environment & Secrets ---
-# Ignore the virtual environment folder
 venv/
 .venv
-
-# Ignore environment variables and old config files
 .env
 config.py
-
-# --- Local Models & Uploads ---
-# Ignore your local models folder
 Models/
-
-# Ignore the local uploads folder
 user_uploads/
-
-# --- Python Cache ---
-# Ignore Python's compiled bytecode and cache folders
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
-
-# --- Testing Files ---
-# Ignore test scripts
 test.py
-
-# --- User-Specific IDE / Editor Files ---
-# Visual Studio Code
 .vscode/
-# PyCharm
 .idea/
-
-# --- Temporary OS Files ---
 .DS_Store
 Thumbs.db

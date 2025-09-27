@@ -18,7 +18,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const uploadMessage = document.getElementById('upload-message');
     const tableListDiv = document.getElementById('table-list');
     const tableListLoader = document.getElementById('table-list-loader');
-    
     let currentTableName = '';
 
     // --- CORE FUNCTIONS ---

@@ -4,9 +4,10 @@ from werkzeug.utils import secure_filename
 import os
 import hashlib
 from db import get_connection, execute_query
-from utils import create_table_from_csv
+from utils.create_table_f_csv import create_table_from_csv
 from query_generator import generate_sql  
 from azure.storage.blob import BlobServiceClient
+from cryptography.fernet import Fernet
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'user_uploads'
@@ -141,7 +142,9 @@ def login():
         return jsonify({"message": "Login successful", "user_id": user["user_id"]})
     else:
         return jsonify({"error": "Invalid credentials"}), 401   
-
+@app.route("/upload_database",methods = ["POST"])
+def upload_database():
+    return
 @app.route("/upload_csv", methods=["POST"])
 def upload_csv():
     user_id = request.form.get("user_id", "").strip()
