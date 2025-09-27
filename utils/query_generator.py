@@ -28,6 +28,7 @@ def generate_sql(table_schema: str, english_query: str, table_name: str) -> str:
     Do not use variable that is not present in the table schema
     Generate queries that rely on the column types provided in the schema.
     Avoid explicit casting unless the column type is not numeric.
+    If the table name is N.A. , use the schema details to infer.
 
     Table: {table_name}
     Schema: {table_schema}

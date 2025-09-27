@@ -12,3 +12,10 @@ def encrypt(DB_HOST,DB_USER,DB_PASSWORD,DB_NAME):
     DB_PASSWORD = token.encrypt(DB_PASSWORD.encode())
     DB_NAME = token.encrypt(DB_NAME.encode())
     return DB_HOST,DB_USER,DB_PASSWORD,DB_NAME
+
+def decrypt(host,user,password,database):
+    host = token.decrypt(host).decode()
+    user = token.decrypt(user).decode()
+    password = token.decrypt(password).decode()
+    database = token.decrypt(database).decode()
+    return host,user,password,database

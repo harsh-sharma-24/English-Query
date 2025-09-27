@@ -7,7 +7,9 @@ from utils.clean_sql_q import clean_sql
 from utils.hash import hash_password
 from utils.save_file import save_file
 from utils.query_generator import generate_sql  
-from utils.encrypt import encrypt
+from utils.encrypt import encrypt,decrypt
+import mysql.connector
+
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'user_uploads'
@@ -106,8 +108,6 @@ def login():
     else:
         return jsonify({"error": "Invalid credentials"}), 401   
 
-
-
 @app.route("/upload_database",methods = ["POST"])
 def upload_database():
     user_id = request.form.get("user_id", "").strip()
@@ -189,8 +189,8 @@ def upload_csv():
     else:
         return jsonify({"error": "Invalid Credentials"}), 401
 
-@app.route("/query_sql", methods=["POST"])
-def query_sql():
+@app.route("/query_sql_table", methods=["POST"])
+def query_sql_table():
     user_id = request.form.get("user_id")
     password = request.form.get("password")
     table_name = request.form.get("table_name")
@@ -204,7 +204,6 @@ def query_sql():
         "SELECT * FROM Users WHERE user_id=%s AND password_hash=%s", 
         (user_id, password_hash)
     )
-
     if user:
         try:
             schema_result = execute_query(f"DESCRIBE `{table_name}`")
@@ -224,6 +223,65 @@ def query_sql():
             return jsonify({"sql_query": sql_query, "result": result})
         except Exception as e:
             return jsonify({"error": f"An unexpected error occurred: {str(e)}"}), 500
+    else: 
+        return jsonify({"error" : "Invalid Credentials"}), 401
+
+
+@app.route("/query_sql_database", methods=["POST"])
+def query_sql_database():
+    user_id = request.form.get("user_id")
+    password = request.form.get("password")
+    english_query = request.form.get("english_query")
+    
+    if not user_id or not password or not english_query:
+        return jsonify({"error": "Missing fields"}), 400
+    
+    password_hash = hash_password(password)
+    user = execute_query(
+        "SELECT * FROM Users WHERE user_id=%s AND password_hash=%s", 
+        (user_id, password_hash)
+    )
+
+    if user:
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT DB_HOST,DB_USER,DB_PASSWORD,DB_NAME FROM databasecred WHERE user_id = %s",[user_id])
+            host,user,password,database = cursor.fetchone()
+            if not host:
+                return jsonify({"error" : "No Database Found"})
+            cursor.close()
+            conn.close()
+            DB_HOST,DB_USER,DB_PASSWORD,DB_NAME = decrypt(host,user,password,database)
+            schema = {}
+            conn = mysql.connector.connect(
+                host=DB_HOST,
+                user=DB_USER,
+                password=DB_PASSWORD,
+                database=DB_NAME,
+                ssl_disabled=False
+            )
+            cursor = conn.cursor(dictionary = True)
+            cursor.execute("SHOW TABLES")
+            tables = cursor.fetchall()
+            for table in tables: 
+                table = list(table.values())[0]
+                cursor.execute(f"DESCRIBE `{table}`")
+                result = cursor.fetchall()
+                schema[table] = result
+            raw_sql = generate_sql(schema, english_query, "N.A.")
+            sql_query = clean_sql(raw_sql)
+            result = execute_query(sql_query)
+            
+            if result is None and not sql_query.strip().upper().startswith(("INSERT", "UPDATE", "DELETE")):
+                 return jsonify({"error": "The generated SQL query failed to execute or returned no data. Please try rephrasing your question."}), 500
+
+            return jsonify({"sql_query": sql_query, "result": result})
+        except Exception as e:
+            return jsonify({"error": f"An unexpected error occurred: {str(e)}"}), 500
+        finally :
+            cursor.close()
+            conn.close()
     else: 
         return jsonify({"error" : "Invalid Credentials"}), 401
 
