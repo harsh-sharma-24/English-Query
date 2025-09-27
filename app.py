@@ -1,4 +1,3 @@
-# app.py
 from flask import Flask, request, jsonify,render_template
 from werkzeug.utils import secure_filename
 import os
@@ -7,8 +6,8 @@ from utils.create_table_f_csv import create_table_from_csv
 from utils.clean_sql_q import clean_sql
 from utils.hash import hash_password
 from utils.save_file import save_file
-from query_generator import generate_sql  
-from cryptography.fernet import Fernet
+from utils.query_generator import generate_sql  
+from utils.encrypt import encrypt
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'user_uploads'
@@ -106,9 +105,46 @@ def login():
         return jsonify({"message": "Login successful", "user_id": user["user_id"]})
     else:
         return jsonify({"error": "Invalid credentials"}), 401   
+
+
+
 @app.route("/upload_database",methods = ["POST"])
 def upload_database():
-    return
+    user_id = request.form.get("user_id", "").strip()
+    password = request.form.get("password", "").strip()
+    password_hash = hash_password(password)
+
+    if not user_id or not password:
+        return jsonify({"error": "Missing user_id or Password"}), 400
+
+    user = execute_query(
+        "SELECT * FROM Users WHERE user_id=%s AND password_hash=%s",
+        (user_id, password_hash)
+    )
+    if user:
+        DB_HOST = request.form.get("DB_HOST")
+        DB_USER = request.form.get("DB_USER")
+        DB_PASSWORD = request.form.get("DB_PASSWORD")
+        DB_NAME = request.form.get("DB_NAME")
+        DB_HOST,DB_USER,DB_PASSWORD,DB_NAME = encrypt(DB_HOST,DB_USER,DB_PASSWORD,DB_NAME)
+        conn = get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "INSERT INTO DatabaseCred (user_id,DB_HOST,DB_USER,DB_PASSWORD,DB_NAME) VALUES (%s,%s,%s,%s,%s)",
+                (user_id,DB_HOST,DB_USER,DB_PASSWORD,DB_NAME)
+            )
+            conn.commit()
+            return jsonify({"message": "Successful"})
+        except Exception as e:
+            conn.rollback()
+            return jsonify({"error": str(e)})
+        finally:
+            cursor.close()
+            conn.close()
+    else:
+        return "INVALID CREDENTIALS"
+    
 @app.route("/upload_csv", methods=["POST"])
 def upload_csv():
     user_id = request.form.get("user_id", "").strip()
@@ -132,17 +168,12 @@ def upload_csv():
             filename = secure_filename(file.filename)
             table_name = f"user_{user_id}_{os.path.splitext(filename)[0]}"
 
-            # 1. Create the database table first from the in-memory stream
             _, df = create_table_from_csv(file.stream, table_name)
             
-            # 2. IMPORTANT: Rewind the stream so it can be read again for the upload
             file.stream.seek(0) 
 
-            # 3. Now, save the file to Azure Blob Storage for safekeeping
             file_url, _ = save_file(user_id, file)
             
-            # 4. Record the file metadata, including the Azure URL
-            # Note: Ensure your UserFiles table has a 'file_url' TEXT column
             execute_query(
                 "INSERT INTO UserFiles (user_id, file_name, table_name, table_schema, file_url) VALUES (%s, %s, %s, %s, %s)",
                 (user_id, filename, table_name, ", ".join(df.columns), file_url)
