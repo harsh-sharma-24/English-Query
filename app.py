@@ -27,6 +27,7 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 /query_sql_table = perform the sql query search on the csv table 
 /query_sql_database = perform the sql query search on the database
 """
+
 @app.route("/")
 def index():
     """Serves the login/signup page."""
@@ -88,6 +89,7 @@ def get_connections():
         (user_id,)
     )
     return jsonify(connections if connections is not None else [])
+
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "POST":
@@ -197,7 +199,6 @@ def upload_database():
         if conn: 
             conn.close()
 
-
 @app.route("/upload_csv", methods=["POST"])
 def upload_csv():
     user_id = request.form.get("user_id", "").strip()
@@ -279,7 +280,6 @@ def query_sql_table():
     else: 
         return jsonify({"error" : "Invalid Credentials"}), 401
 
-
 @app.route("/query_sql_database", methods=["POST"])
 def query_sql_database():
     user_id = request.form.get("user_id")
@@ -340,4 +340,3 @@ def query_sql_database():
 
 if __name__ == "__main__":  
     app.run(debug=True)
-    #hello
