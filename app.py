@@ -9,6 +9,9 @@ from utils.save_file import save_file
 from utils.query_generator import generate_sql  
 from utils.encrypt import encrypt,decrypt
 import mysql.connector
+import decimal
+from dotenv import load_dotenv
+load_dotenv()
 
 
 app = Flask(__name__)
@@ -32,7 +35,10 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 def index():
     """Serves the login/signup page."""
     return render_template("index.html")
-
+@app.route('/login.html')
+def login_page():
+    """Serves the login page."""
+    return render_template('login.html')
 @app.route("/dashboard.html")
 def dashboard():
     """Serves the main dashboard page."""
@@ -337,6 +343,65 @@ def query_sql_database():
             conn.close()
     else: 
         return jsonify({"error" : "Invalid Credentials"}), 401
+
+
+@app.route("/api/demo-query", methods=["POST"])
+def demo_query():
+    """Handles Text-to-SQL requests from the public landing page."""
+    data = request.get_json()
+    english_query = data.get("query")
+
+    if not english_query:
+        return jsonify({"error": "No query provided"}), 400
+
+    conn = None
+    cursor = None
+    try:
+        # Connect to the demo database using credentials from .env file
+        conn = mysql.connector.connect(
+            host=os.getenv("DEMO_DB_HOST"),
+            user=os.getenv("DEMO_DB_USER"),
+            password=os.getenv("DEMO_DB_PASSWORD"),
+            database=os.getenv("DEMO_DB_NAME")
+        )
+        cursor = conn.cursor(dictionary=True)
+
+        # Dynamically build the schema from the database
+        schema = {}
+        cursor.execute("SHOW TABLES")
+        tables = cursor.fetchall()
+        for table_row in tables:
+            table_name = list(table_row.values())[0]
+            cursor.execute(f"DESCRIBE `{table_name}`")
+            columns = cursor.fetchall()
+            schema[table_name] = columns
+
+        # Generate the SQL query based on the fetched schema
+        raw_sql = generate_sql(schema, english_query, "N.A.")
+        sql_query = clean_sql(raw_sql)
+
+        # Execute the generated query
+        cursor.execute(sql_query)
+        results = cursor.fetchall()
+
+        # Convert decimal types to strings for JSON serialization
+        for row in results:
+            for key, value in row.items():
+                if isinstance(value, decimal.Decimal):
+                    row[key] = str(value)
+
+        return jsonify({"sql": sql_query, "results": results})
+
+    except Exception as e:
+        print(f"Error in demo_query: {e}")
+        return jsonify({"error": "Could not process the query."}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
 
 if __name__ == "__main__":  
     app.run(debug=True)

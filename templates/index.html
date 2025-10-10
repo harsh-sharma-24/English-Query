@@ -1,85 +1,270 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full bg-gray-900">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CSV Query - Login</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <title>English Query - Instant Text-to-SQL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        :root {
-            --primary-color: #6a5af9;
-            --background-color: #1a1a2e;
-            --card-color: #162447;
-            --text-color: #e0e0e0;
-            --input-bg-color: #1f4068;
-            --error-color: #ff6b6b;
-            --success-color: #51e2f5;
-        }
-        body { font-family: 'Poppins', sans-serif; background-color: var(--background-color); color: var(--text-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-        .auth-container { background-color: var(--card-color); padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); width: 100%; max-width: 400px; text-align: center; }
-        h2 { margin-bottom: 10px; font-weight: 600; }
-        .subtitle { margin-bottom: 30px; color: #aaa; }
-        .form-group { margin-bottom: 20px; text-align: left; }
-        .input-field { width: 100%; padding: 12px 15px; border-radius: 8px; border: 1px solid var(--input-bg-color); background-color: var(--input-bg-color); color: var(--text-color); font-size: 16px; box-sizing: border-box; transition: border-color 0.3s; }
-        .input-field:focus { outline: none; border-color: var(--primary-color); }
-        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; background-color: var(--primary-color); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color 0.3s; }
-        .btn:hover { background-color: #5849e0; }
-        .toggle-link { margin-top: 20px; font-size: 14px; }
-        .toggle-link a { color: var(--primary-color); text-decoration: none; font-weight: 500; }
-        #message { margin-top: 20px; padding: 10px; border-radius: 5px; font-weight: 500; display: none; }
-        .message-error { background-color: rgba(255, 107, 107, 0.1); color: var(--error-color); }
+        body { font-family: 'Inter', sans-serif; }
+        .hero-gradient { background: radial-gradient(circle, rgba(29, 78, 216, 0.15) 0%, rgba(29, 78, 216, 0) 60%); }
     </style>
 </head>
-<body>
-    <div class="auth-container">
-        <form id="login-form">
-            <h2>Welcome Back!</h2>
-            <p class="subtitle">Log in to continue</p>
-            <div class="form-group">
-                <label for="login-username">Username</label>
-                <input type="text" id="login-username" class="input-field" required>
+<body class="text-gray-200">
+
+<div id="app" class="min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="bg-gray-900/80 backdrop-blur-sm sticky top-0 z-40 border-b border-gray-800">
+        <nav class="container mx-auto px-4 lg:px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center">
+                <i data-lucide="brain-circuit" class="w-8 h-8 text-blue-500 mr-3"></i>
+                <h1 class="text-2xl font-bold text-white">English Query</h1>
             </div>
-            <div class="form-group">
-                <label for="login-password">Password</label>
-                <input type="password" id="login-password" class="input-field" required>
+            <div class="space-x-4">
+                <a href="/login.html" class="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors">Login</a>
+                <a href="/signup" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors">Sign Up</a>
             </div>
-            <button type="submit" class="btn">Login</button>
-            <p class="toggle-link">Don't have an account? <a href="/signup">Sign Up</a></p>
-        </form>
-        <div id="message"></div>
-    </div>
+        </nav>
+    </header>
 
-    <script>
-        const loginForm = document.getElementById('login-form');
-        const messageDiv = document.getElementById('message');
+    <!-- Main Content -->
+    <main class="flex-1">
+        <!-- Hero Section -->
+        <section class="py-20 lg:py-32 hero-gradient">
+            <div class="container mx-auto px-4 lg:px-6 text-center">
+                <h2 class="text-4xl lg:text-6xl font-extrabold text-white leading-tight mb-4">
+                    Query Your Database Using Plain English
+                </h2>
+                <p class="text-lg lg:text-xl text-gray-400 max-w-3xl mx-auto mb-8">
+                    Stop writing complex SQL. Just ask questions in plain English and get instant results. Try our live demo below with our sample database.
+                </p>
+            </div>
+        </section>
 
-        loginForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('login-username').value;
-            const password = document.getElementById('login-password').value;
+        <!-- Interactive Demo Section -->
+        <section id="demo" class="py-16 bg-gray-900/50">
+            <div class="container mx-auto px-4 lg:px-6">
+                <div class="max-w-4xl mx-auto">
+                    <!-- Query Input -->
+                    <div class="bg-gray-800 p-4 rounded-lg shadow-2xl">
+                        <textarea id="query-input" class="w-full bg-gray-900 rounded-md p-3 text-lg placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500" rows="3" placeholder="e.g., Show me the names and emails of all active users from Canada"></textarea>
+                        <div class="mt-3 flex justify-between items-center">
+                            <p id="query-error" class="text-red-500 text-sm"></p>
+                            <button id="generate-sql-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-md transition-colors flex items-center">
+                                <span id="generate-btn-text">Generate SQL</span>
+                                <div id="generate-spinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-white ml-2"></div>
+                            </button>
+                        </div>
+                    </div>
 
-            try {
-                const response = await fetch('/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
-                const data = await response.json();
-                if (response.ok) {
-                    sessionStorage.setItem('user_id', data.user_id);
-                    sessionStorage.setItem('password', password); 
-                    window.location.href = '/dashboard.html';
-                } else {
-                    messageDiv.textContent = data.error || 'Login failed!';
-                    messageDiv.className = 'message-error';
-                    messageDiv.style.display = 'block';
-                }
-            } catch (error) {
-                messageDiv.textContent = 'An error occurred. Please try again.';
-                messageDiv.className = 'message-error';
-                messageDiv.style.display = 'block';
+                    <!-- Results Section -->
+                    <div id="results-section" class="mt-8 space-y-8 hidden">
+                        <!-- Generated SQL -->
+                        <div>
+                            <h3 class="text-xl font-semibold mb-3 text-white">Generated SQL</h3>
+                            <div class="bg-gray-800 p-4 rounded-lg">
+                                <pre><code id="sql-output" class="text-green-400 language-sql"></code></pre>
+                            </div>
+                        </div>
+
+                        <!-- Query Results -->
+                        <div>
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-xl font-semibold text-white">Results</h3>
+                                <button id="download-csv-btn" class="hidden text-sm bg-gray-600 hover:bg-gray-500 text-white font-semibold py-1 px-3 rounded-md transition-colors">Download CSV</button>
+                            </div>
+                            <div id="results-table-container" class="border border-gray-700 rounded-lg overflow-auto max-h-96">
+                                <table class="min-w-full divide-y divide-gray-700">
+                                    <thead id="results-thead" class="bg-gray-800"></thead>
+                                    <tbody id="results-tbody" class="bg-gray-900 divide-y divide-gray-700"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Demo Schema Section -->
+        <section class="py-16">
+            <div class="container mx-auto px-4 lg:px-6">
+                 <h3 class="text-2xl font-bold text-center text-white mb-8">Demo Database Schema</h3>
+                 <div class="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto text-sm">
+                     <!-- Users Table -->
+                     <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                         <h4 class="font-bold text-white mb-2">users</h4>
+                         <ul>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">user_id:</span> INT (PK)</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">name:</span> VARCHAR</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">email:</span> VARCHAR</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">country:</span> VARCHAR</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">status:</span> VARCHAR</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">created_at:</span> DATETIME</li>
+                         </ul>
+                     </div>
+                     <!-- Products Table -->
+                     <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                         <h4 class="font-bold text-white mb-2">products</h4>
+                         <ul>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">product_id:</span> INT (PK)</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">product_name:</span> VARCHAR</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">category:</span> VARCHAR</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">price:</span> DECIMAL</li>
+                         </ul>
+                     </div>
+                     <!-- Orders Table -->
+                     <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                         <h4 class="font-bold text-white mb-2">orders</h4>
+                         <ul>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">order_id:</span> INT (PK)</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">user_id:</span> INT (FK)</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">product_id:</span> INT (FK)</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">quantity:</span> INT</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">total_price:</span> DECIMAL</li>
+                             <li class="text-gray-400"><span class="text-gray-300 font-mono">order_date:</span> DATETIME</li>
+                         </ul>
+                     </div>
+                 </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 border-t border-gray-700">
+        <div class="container mx-auto px-4 lg:px-6 py-6 text-center text-gray-400 text-sm">
+            
+        </div>
+    </footer>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+
+    const queryInput = document.getElementById('query-input');
+    const generateSqlBtn = document.getElementById('generate-sql-btn');
+    const generateBtnText = document.getElementById('generate-btn-text');
+    const generateSpinner = document.getElementById('generate-spinner');
+    const queryError = document.getElementById('query-error');
+
+    const resultsSection = document.getElementById('results-section');
+    const sqlOutput = document.getElementById('sql-output');
+    const resultsThead = document.getElementById('results-thead');
+    const resultsTbody = document.getElementById('results-tbody');
+    const downloadCsvBtn = document.getElementById('download-csv-btn');
+
+    generateSqlBtn.addEventListener('click', handleGenerateSql);
+    downloadCsvBtn.addEventListener('click', handleDownloadCsv);
+
+    async function handleGenerateSql() {
+        const englishQuery = queryInput.value.trim();
+        if (!englishQuery) {
+            queryError.textContent = 'Please enter a query.';
+            return;
+        }
+
+        queryError.textContent = '';
+        setLoading(true);
+
+        try {
+            const response = await fetch('/api/demo-query', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: englishQuery }),
+            });
+
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to process query.');
             }
+
+            displayResults(data.sql, data.results);
+
+        } catch (error) {
+            queryError.textContent = error.message;
+            resultsSection.classList.add('hidden');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function setLoading(isLoading) {
+        generateSqlBtn.disabled = isLoading;
+        if (isLoading) {
+            generateBtnText.classList.add('hidden');
+            generateSpinner.classList.remove('hidden');
+        } else {
+            generateBtnText.classList.remove('hidden');
+            generateSpinner.classList.add('hidden');
+        }
+    }
+
+    function displayResults(sql, results) {
+        resultsSection.classList.remove('hidden');
+        sqlOutput.textContent = sql || '-- No SQL generated';
+
+        resultsThead.innerHTML = '';
+        resultsTbody.innerHTML = '';
+
+        if (!results || results.length === 0) {
+            resultsTbody.innerHTML = `<tr><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500" colspan="100%">No results found.</td></tr>`;
+            downloadCsvBtn.classList.add('hidden');
+            return;
+        }
+
+        const headers = Object.keys(results[0]);
+        const headerRow = document.createElement('tr');
+        headers.forEach(header => {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider';
+            th.textContent = header;
+            headerRow.appendChild(th);
         });
-    </script>
+        resultsThead.appendChild(headerRow);
+
+        results.forEach(row => {
+            const tr = document.createElement('tr');
+            headers.forEach(header => {
+                const td = document.createElement('td');
+                td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-200';
+                td.textContent = row[header];
+                tr.appendChild(td);
+            });
+            resultsTbody.appendChild(tr);
+        });
+        
+        downloadCsvBtn.classList.remove('hidden');
+    }
+    
+    function handleDownloadCsv() {
+        const rows = Array.from(resultsTbody.querySelectorAll('tr'));
+        const headers = Array.from(resultsThead.querySelectorAll('th')).map(th => th.textContent);
+
+        let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + '\n';
+        
+        rows.forEach(row => {
+            // Check if the row contains a "no results" message
+            if (row.cells.length === 1 && row.cells[0].getAttribute('colspan')) {
+                return;
+            }
+            const cols = Array.from(row.querySelectorAll('td')).map(td => `"${(td.textContent || "").replace(/"/g, '""')}"`);
+            csvContent += cols.join(',') + '\n';
+        });
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement('a');
+        link.setAttribute('href', encodedUri);
+        link.setAttribute('download', 'query_results.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+});
+</script>
 </body>
 </html>
+
